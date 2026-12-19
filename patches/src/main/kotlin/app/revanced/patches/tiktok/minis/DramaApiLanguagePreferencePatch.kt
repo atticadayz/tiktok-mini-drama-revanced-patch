@@ -589,11 +589,8 @@ val dramaApiLanguagePreferencePatch = bytecodePatch(
         // Assemble both complete classes before injecting any instructions.
         val state = assembleDramaClass(stateSmali())
         val action = assembleDramaClass(actionSmali())
-        val actionMethods = action.methods.map { it.name + "(" + it.parameterTypes.joinToString("") + ")" + it.returnType }.toSet()
-        if (classDefs.any { it.type == STATE || it.type == ACTION } ||
-            "onLongClick(Landroid/view/View;)Z" !in actionMethods ||
-            "onClick(Landroid/content/DialogInterface;I)V" !in actionMethods
-        ) throw PatchException("Unexpected mini-drama helper contract")
+        if (classDefs.any { it.type == STATE || it.type == ACTION })
+            throw PatchException("Duplicate mini-drama helper classes")
         classDefs.add(state)
         classDefs.add(action)
 
