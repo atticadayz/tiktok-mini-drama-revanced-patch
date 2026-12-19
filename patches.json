@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-04T19:00:48",
-  "description": "TikTok 46.9.3: Disable Mini Drama episode-switch interstitial ads.",
-  "download_url": "https://github.com/atticadayz/tiktok-mini-drama-revanced-patch/releases/download/v0.2.26/patches-0.2.26.rvp",
+  "created_at": "2026-12-19T03:30:54",
+  "description": "Experimental Mini Drama language metadata test (not a selector)",
+  "download_url": "https://github.com/atticadayz/tiktok-mini-drama-revanced-patch/releases/download/language-test-1/patches-0.3.1.rvp",
   "signature_download_url": null,
-  "version": "0.2.26"
+  "version": "0.3.1"
 }
