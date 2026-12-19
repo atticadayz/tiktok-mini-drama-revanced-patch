@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-19T03:30:54",
-  "description": "Experimental Mini Drama language metadata test (not a selector)",
-  "download_url": "https://github.com/atticadayz/tiktok-mini-drama-revanced-patch/releases/download/language-test-1/patches-0.3.1.rvp",
+  "created_at": "2026-12-19T04:13:52",
+  "description": "Experimental Mini Drama API-only language preference (not a selector)",
+  "download_url": "https://github.com/atticadayz/tiktok-mini-drama-revanced-patch/releases/download/language-test-2/patches-0.3.2.rvp",
   "signature_download_url": null,
-  "version": "0.3.1"
+  "version": "0.3.2"
 }
