@@ -42,6 +42,7 @@ jobs:
           grep -q 'classes.dex' bundle.txt
           grep -q 'DisableMiniDramaInterstitialAdsPatch' bundle.txt
           grep -q 'MiniDramaLanguageProbePatch' bundle.txt
+          grep -q 'DramaApiLanguagePreferencePatch' bundle.txt
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=language-test-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
           echo "path=$RVP" >> "$GITHUB_OUTPUT"
@@ -57,8 +58,8 @@ jobs:
           RVP: ${{ steps.bundle.outputs.path }}
         shell: bash
         run: |
-          gh release create "$TAG" "$RVP" --target "$GITHUB_SHA" --prerelease --latest=false --title "Mini Drama language diagnostic (test)" --notes "Opt-in metadata diagnostic. No language controls yet. Stable patch source unchanged."
-      - name: Publish branch-only diagnostic manifest
+          gh release create "$TAG" "$RVP" --target "$GITHUB_SHA" --prerelease --latest=false --title "Mini Drama API language preference (experimental)" --notes "Annotation-only drama API language preference; no global handler, no startup instruction injection. On-device behavior remains unverified. Stable patch source unchanged."
+      - name: Publish branch-only experimental manifest
         if: github.ref == 'refs/heads/experimental/drama-language-controls'
         env:
           VERSION: ${{ steps.bundle.outputs.version }}
@@ -71,7 +72,7 @@ jobs:
           from datetime import datetime, timezone
           manifest = {
               "created_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"),
-              "description": "Experimental Mini Drama language metadata test (not a selector)",
+              "description": "Experimental Mini Drama API-only language preference (not a selector)",
               "download_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['TAG']}/{os.path.basename(os.environ['RVP'])}",
               "signature_download_url": None,
               "version": os.environ["VERSION"],
@@ -83,5 +84,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add patches.json
-          git commit -m "Publish experimental diagnostic patch source [skip ci]" || exit 0
+          git commit -m "Publish experimental language patch source [skip ci]" || exit 0
           git push
