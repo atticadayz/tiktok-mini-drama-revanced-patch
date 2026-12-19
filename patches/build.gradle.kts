@@ -12,3 +12,15 @@ patches {
         license = "GNU General Public License v3.0"
     }
 }
+
+ 
+// Catch syntax/serialization problems in our injected DEX before publishing.
+val verifyDramaHelpers by tasks.registering(JavaExec::class) {
+    dependsOn(tasks.named("classes"))
+    val mainSources = project.extensions.getByType<org.gradle.api.tasks.SourceSetContainer>().getByName("main")
+    classpath = mainSources.runtimeClasspath
+    mainClass.set("app.revanced.patches.tiktok.minis.DramaApiLanguagePreferencePatchKt")
+}
+tasks.matching { it.name == "buildAndroid" }.configureEach {
+    dependsOn(verifyDramaHelpers)
+}
