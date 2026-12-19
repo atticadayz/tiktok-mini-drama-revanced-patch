@@ -22,12 +22,13 @@ private const val STATE = "Lapp/revanced/extension/tiktok/drama/LanguageState;"
 private const val ACTION = "Lapp/revanced/extension/tiktok/drama/LanguageAction;"
 private const val REQUEST = "Lcom/ss/android/ugc/aweme/series/seriesdetail/api/SeriesDetailApi\$GetPaidCollectionDetailApi\$InnerFeedRequest;"
 private const val API = "Lcom/ss/android/ugc/aweme/series/seriesdetail/api/SeriesDetailApi\$GetPaidCollectionDetailApi;"
-private const val PACKAGE = "Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;"
-private const val AWEME_PACKAGE = "Lcom/ss/android/ugc/aweme/share/improve/pkg/AwemeSharePackage;"
 private const val AWEME = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;"
 private const val PAID = "Lcom/ss/android/ugc/aweme/feed/model/PaidContentInfo;"
-private const val MENU = "LX/0HKW;"
-private const val MENU_ACTION = "LX/0HHW;"
+private const val PANEL = "Lcom/ss/android/ugc/aweme/series/innerfeed/panel/PaidContentVideoPanel;"
+private const val CATEGORY = "Lcom/ss/android/ugc/aweme/feed/model/SeriesCategory;"
+private const val COLLECTION = "Lcom/ss/android/ugc/aweme/model/CollectionDetailModel;"
+private const val BASE_PANEL = "Lcom/ss/android/ugc/aweme/feed/panel/BaseListFragmentPanel;"
+private const val LONG_CLICK = "Landroid/view/View\$OnLongClickListener;"
 private const val BUILDER = "Landroid/app/AlertDialog\$Builder;"
 private const val LISTENER = "Landroid/content/DialogInterface\$OnClickListener;"
 private const val EDITOR = "Landroid/content/SharedPreferences\$Editor;"
@@ -236,87 +237,74 @@ private fun stateSmali() = """
 private fun actionSmali() = """
 .class public final $ACTION
 .super Ljava/lang/Object;
-.implements $MENU_ACTION
+.implements $LONG_CLICK
 .implements $LISTENER
-.field private final id:Ljava/lang/String;
+.field private final panel:$PANEL
+.field private id:Ljava/lang/String;
 
-.method public constructor <init>(Ljava/lang/String;)V
+.method public constructor <init>($PANEL)V
     .locals 0
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
-    iput-object p1, p0, $ACTION->id:Ljava/lang/String;
+    iput-object p1, p0, $ACTION->panel:$PANEL
     return-void
 .end method
 
-# This is the same action-list config used by Playback speed and Captions.
-# Abort unless the share package is a confirmed mini-drama episode and the
-# list contains its native playback-speed/caption actions.
-.method public static addToMenu($MENU)V
-    .locals 9
-    :try_start
-    if-eqz p0, :done
-    iget-object v0, p0, $MENU->LJIJJ:$PACKAGE
-    instance-of v1, v0, $AWEME_PACKAGE
-    if-eqz v1, :done
-    check-cast v0, $AWEME_PACKAGE
-    invoke-virtual {v0}, $AWEME_PACKAGE->LJJ()$AWEME
+.method private static miniDrama($AWEME)Z
+    .locals 1
+    if-eqz p0, :no
+    invoke-virtual {p0}, $AWEME->getMPaidContentInfo()$PAID
     move-result-object v0
-    if-eqz v0, :done
-    invoke-virtual {v0}, $AWEME->getMPaidContentInfo()$PAID
-    move-result-object v0
-    if-eqz v0, :done
+    if-eqz v0, :no
     invoke-virtual {v0}, $PAID->getPaidContentMiniDramaInfo()Lcom/ss/android/ugc/aweme/feed/model/PaidContentMiniDramaInfo;
-    move-result-object v1
-    if-eqz v1, :done
-    invoke-virtual {v0}, $PAID->getPaidCollectionId()J
-    move-result-wide v2
-    const-wide/16 v4, 0x0
-    cmp-long v1, v2, v4
-    if-lez v1, :done
-    invoke-static {v2, v3}, Ljava/lang/Long;->toString(J)Ljava/lang/String;
     move-result-object v0
-    iget-object v1, p0, $MENU->LJFF:Ljava/util/List;
-    if-eqz v1, :done
-    const/4 v2, -0x1
-    const/4 v3, 0x0
-    invoke-interface {v1}, Ljava/util/List;->size()I
-    move-result v4
-    :loop
-    if-ge v3, v4, :append
-    invoke-interface {v1, v3}, Ljava/util/List;->get(I)Ljava/lang/Object;
-    move-result-object v5
-    instance-of v6, v5, $MENU_ACTION
-    if-eqz v6, :next
-    check-cast v5, $MENU_ACTION
-    invoke-interface {v5}, $MENU_ACTION->key()Ljava/lang/String;
-    move-result-object v5
-    const-string v6, "revanced_drama_languages"
-    invoke-virtual {v6, v5}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v6
-    if-nez v6, :done
-    const-string v6, "playback_speed"
-    invoke-virtual {v6, v5}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v6
-    if-eqz v6, :captions
-    add-int/lit8 v2, v3, 0x1
-    goto :next
-    :captions
-    if-gez v2, :next
-    const-string v6, "captions"
-    invoke-virtual {v6, v5}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v6
-    if-eqz v6, :next
-    move v2, v3
-    :next
-    add-int/lit8 v3, v3, 0x1
-    goto :loop
-    :append
-    if-ltz v2, :done
-    new-instance v5, Ljava/util/ArrayList;
-    invoke-direct {v5, v1}, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
-    new-instance v6, $ACTION
-    invoke-direct {v6, v0}, $ACTION-><init>(Ljava/lang/String;)V
-    invoke-virtual {v5, v2, v6}, Ljava/util/ArrayList;->add(ILjava/lang/Object;)V
-    iput-object v5, p0, $MENU->LJFF:Ljava/util/List;
+    if-eqz v0, :no
+    const/4 v0, 0x1
+    return v0
+    :no
+    const/4 v0, 0x0
+    return v0
+.end method
+
+# The native panel uses MINI_DRAMA for the dedicated episode bar. Also
+# accept the verified paid-content episode metadata when the category is
+# not populated yet. No ordinary video view is touched.
+.method private static isDramaPanel($PANEL)Z
+    .locals 2
+    if-eqz p0, :no
+    sget-object v1, $CATEGORY->MINI_DRAMA:$CATEGORY
+    iget-object v0, p0, $PANEL->k1:$CATEGORY
+    if-eq v0, v1, :yes
+    invoke-virtual {p0}, $PANEL->w1()$COLLECTION
+    move-result-object v0
+    if-eqz v0, :episode
+    iget-object v0, v0, $COLLECTION->category:$CATEGORY
+    if-eq v0, v1, :yes
+    :episode
+    invoke-virtual {p0}, $BASE_PANEL->LJII()$AWEME
+    move-result-object v0
+    invoke-static {v0}, $ACTION->miniDrama($AWEME)Z
+    move-result v0
+    return v0
+    :yes
+    const/4 v0, 0x1
+    return v0
+    :no
+    const/4 v0, 0x0
+    return v0
+.end method
+
+# Install the extra gesture on the exact same view used by the stock
+# episode selector click listener. No normal tap listener is replaced.
+.method public static bind(${PANEL}Landroid/view/View;)V
+    .locals 1
+    :try_start
+    if-eqz p1, :done
+    invoke-static {p0}, $ACTION->isDramaPanel($PANEL)Z
+    move-result v0
+    if-eqz v0, :done
+    new-instance v0, $ACTION
+    invoke-direct {v0, p0}, $ACTION-><init>($PANEL)V
+    invoke-virtual {p1, v0}, Landroid/view/View;->setOnLongClickListener($LONG_CLICK)V
     :try_end
     :done
     return-void
@@ -326,7 +314,81 @@ private fun actionSmali() = """
     return-void
 .end method
 
-.method public LJIILL(Landroid/content/Context;$PACKAGE)V
+# When the modern episode bar updates, the real current drama item
+# is available. This is a fallback if initial category information was
+# not yet loaded when the native click listener was installed.
+.method public static bindEpisode($PANEL$AWEME)V
+    .locals 2
+    :try_start
+    if-eqz p0, :done
+    invoke-static {p1}, $ACTION->miniDrama($AWEME)Z
+    move-result v0
+    if-eqz v0, :done
+    iget-object v0, p0, $PANEL->N2:Landroid/view/View;
+    if-eqz v0, :done
+    new-instance v1, $ACTION
+    invoke-direct {v1, p0}, $ACTION-><init>($PANEL)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setOnLongClickListener($LONG_CLICK)V
+    :try_end
+    :done
+    return-void
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    return-void
+.end method
+
+# Resolve the collection ID when the user actually presses the bar, not
+# from the share package or any previously displayed episode.
+.method public onLongClick(Landroid/view/View;)Z
+    .locals 5
+    :try_start
+    if-eqz p1, :no
+    iget-object v0, p0, $ACTION->panel:$PANEL
+    invoke-static {v0}, $ACTION->isDramaPanel($PANEL)Z
+    move-result v1
+    if-eqz v1, :no
+    invoke-virtual {v0}, $PANEL->x1()Ljava/lang/Long;
+    move-result-object v1
+    if-eqz v1, :fallback
+    invoke-virtual {v1}, Ljava/lang/Long;->longValue()J
+    move-result-wide v1
+    const-wide/16 v3, 0x0
+    cmp-long v3, v1, v3
+    if-gtz v3, :id
+    :fallback
+    invoke-virtual {v0}, $BASE_PANEL->LJII()$AWEME
+    move-result-object v0
+    if-eqz v0, :no
+    invoke-virtual {v0}, $AWEME->getMPaidContentInfo()$PAID
+    move-result-object v0
+    if-eqz v0, :no
+    invoke-virtual {v0}, $PAID->getPaidCollectionId()J
+    move-result-wide v1
+    const-wide/16 v3, 0x0
+    cmp-long v3, v1, v3
+    if-lez v3, :no
+    :id
+    invoke-static {v1, v2}, Ljava/lang/Long;->toString(J)Ljava/lang/String;
+    move-result-object v0
+    iput-object v0, p0, $ACTION->id:Ljava/lang/String;
+    invoke-virtual {p1}, Landroid/view/View;->getContext()Landroid/content/Context;
+    move-result-object v0
+    invoke-direct {p0, v0}, $ACTION->showDialog(Landroid/content/Context;)Z
+    move-result v0
+    :try_end
+    return v0
+    :no
+    const/4 v0, 0x0
+    return v0
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    const/4 v0, 0x0
+    return v0
+.end method
+
+.method private showDialog(Landroid/content/Context;)Z
     .locals 5
     :try_start
     if-eqz p1, :done
@@ -388,13 +450,17 @@ private fun actionSmali() = """
     const/4 v4, 0x0
     invoke-virtual {v1, v3, v4}, $BUILDER->setNeutralButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
     invoke-virtual {v1}, $BUILDER->show()Landroid/app/AlertDialog;
+    const/4 v0, 0x1
     :try_end
+    return v0
     :done
-    return-void
+    const/4 v0, 0x0
+    return v0
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
     :failed
     move-exception v0
-    return-void
+    const/4 v0, 0x0
+    return v0
 .end method
 
 .method public onClick(Landroid/content/DialogInterface;I)V
@@ -428,189 +494,54 @@ private fun actionSmali() = """
     return-void
 .end method
 
-# Native action defaults mirror the stock Playback speed action, with
-# a distinct label, key and language/globe icon from this APK's raw resources.
-.method public LJIIL()Ljava/lang/String;
-    .locals 1
-    const-string v0, "Drama Languages"
-    return-object v0
-.end method
-.method public key()Ljava/lang/String;
-    .locals 1
-    const-string v0, "revanced_drama_languages"
-    return-object v0
-.end method
-.method public LJJIJL()Ljava/lang/String;
-    .locals 1
-    const-string v0, ""
-    return-object v0
-.end method
-.method public LJII()I
-    .locals 1
-    const v0, 0x7f010834
-    return v0
-.end method
-.method public LJIIIIZZ()I
-    .locals 1
-    const v0, 0x7f010835
-    return v0
-.end method
-.method public LIZLLL()F
-    .locals 1
-    const/high16 v0, -0x40800000
-    return v0
-.end method
-.method public LJIIJ()LX/0tsN;
-    .locals 1
-    sget-object v0, LX/0tsN;->ShareButton:LX/0tsN;
-    return-object v0
-.end method
-.method public LJJJLIIL()LX/0uFp;
-    .locals 1
-    sget-object v0, LX/0uFp;->NORMAL:LX/0uFp;
-    return-object v0
-.end method
-.method public LJIJI(Landroid/widget/TextView;)V
-    .locals 1
-    const-string v0, "Drama Languages"
-    invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-    return-void
-.end method
-.method public LJJJJL(Landroid/view/View;$PACKAGE)V
-    .locals 0
-    invoke-static {p0, p1, p2}, LX/0HTO;->LIZ(${MENU_ACTION}Landroid/view/View;$PACKAGE)V
-    return-void
-.end method
-.method public LJJL(Landroid/view/View;$PACKAGE)V
-    .locals 0
-    invoke-static {p0, p1, p2}, LX/0HTO;->LIZIZ(${MENU_ACTION}Landroid/view/View;$PACKAGE)V
-    return-void
-.end method
-.method public LJJLIIIIJ(Landroid/content/Context;$PACKAGE)V
-    .locals 0
-    invoke-static {p1, p2, p0}, LX/0HTO;->LIZLLL(Landroid/content/Context;$PACKAGE$MENU_ACTION)V
-    return-void
-.end method
-.method public LJJLIIIJJI(LX/0HFz;)I
-    .locals 1
-    invoke-static {p1}, LX/0HTO;->LIZJ(LX/0HFz;)I
-    move-result v0
-    return v0
-.end method
-.method public LJJLIIIJILLIZJL()I
-    .locals 1
-    const v0, 0x7f11530b
-    return v0
-.end method
-.method public LJJJJJL()I
-    .locals 1
-    const/16 v0, 0x64
-    return v0
-.end method
-.method public LJIIIZ()Z
-    .locals 1
-    const/4 v0, 0x0
-    return v0
-.end method
-.method public LJJJJJ()Z
-    .locals 1
-    const/4 v0, 0x0
-    return v0
-.end method
-.method public LJJJJZI()Z
-    .locals 1
-    const/4 v0, 0x0
-    return v0
-.end method
-.method public LJJLIIIJJIZ()Z
-    .locals 1
-    const/4 v0, 0x0
-    return v0
-.end method
-.method public LJIILIIL()I
-    .locals 1
-    const/4 v0, 0x0
-    return v0
-.end method
-.method public LJIJJ()I
-    .locals 1
-    const/4 v0, 0x0
-    return v0
-.end method
-.method public enable()Z
-    .locals 1
-    const/4 v0, 0x1
-    return v0
-.end method
-.method public LJJIJIL()Z
-    .locals 1
-    const/4 v0, 0x1
-    return v0
-.end method
-.method public LJIILLIIL()Ljava/lang/Integer;
-    .locals 1
-    const/4 v0, 0x0
-    return-object v0
-.end method
-.method public LJJIJIIJI()Ljava/lang/Integer;
-    .locals 1
-    const/4 v0, 0x0
-    return-object v0
-.end method
-.method public LJJJI()Ljava/lang/Integer;
-    .locals 1
-    const/4 v0, 0x0
-    return-object v0
-.end method
-.method public LJI()V
-    .locals 0
-    return-void
-.end method
-.method public LJJIIZ(Landroid/view/View;$PACKAGE)V
-    .locals 0
-    return-void
-.end method
-.method public LJJIIZI(Landroid/widget/ImageView;Landroid/view/View;I)V
-    .locals 0
-    return-void
-.end method
-.method public LJJIJLIJ(Landroid/content/Context;$PACKAGE)V
-    .locals 0
-    return-void
-.end method
-.method public LJJIL($PACKAGE)V
-    .locals 0
-    return-void
-.end method
-.method public LJJJ(LX/0HLI;)V
-    .locals 0
-    return-void
-.end method
 """
 
 /**
- * TikTok 46.9.3, build 2024609030 only. The menu and episode request
+ * TikTok 46.9.3, build 2024609030 only. The native episode-bar and episode request
  * bindings are verified against the original APK. A server rendition is
  * not guaranteed. Large subtitle removal needs a clean rendition.
  */
 @Suppress("unused")
 val dramaApiLanguagePreferencePatch = bytecodePatch(
     name = "Drama Languages (experimental)",
-    description = "Adds Drama Languages to native mini-drama playback menus. Saves Chinese/English audio requests per drama and applies them to new episode loads. TikTok may ignore the preference; separate large subtitle switching is not yet available. Default off; Aa and app language unchanged.",
+    description = "Long-press the native Episode button to open Drama Languages. Saves Chinese/English audio requests per drama and applies them to new episode loads. TikTok may ignore the preference; separate large subtitle switching is not yet available. Default off; Aa and app language unchanged.",
     use = false,
 ) {
     compatibleWith("com.zhiliaoapp.musically"("46.9.3"))
 
     apply {
-        val constructor = firstMethod {
-            definingClass == MENU && name == "<init>" &&
-                parameterTypes.map { it.toString() } == listOf("LX/0HFy;")
+        // Both native mini-drama episode-bar layouts assign their click
+        // listener with F7. Hook directly after that precise call, passing
+        // the same view and the actual drama panel.
+        val barHooks = listOf(Triple("Q2", 10, 2), Triple("UD1", 11, 3)).map { (methodName, regs, view) ->
+            val method = firstMethod {
+                definingClass == PANEL && name == methodName &&
+                    parameterTypes.isEmpty() && returnType == "V"
+            }
+            val impl = method.implementation ?: throw PatchException("Missing drama episode bar $methodName")
+            if (impl.registerCount != regs) throw PatchException("Unexpected episode bar registers $methodName")
+            val index = impl.instructions.withIndex().singleOrNull { (_, insn) ->
+                insn.opcode == Opcode.INVOKE_STATIC &&
+                    (insn as? ReferenceInstruction)?.reference?.toString() ==
+                    "LX/00m8;->F7(Landroid/view/View\$OnClickListener;Landroid/view/View;)V"
+            }?.index ?: throw PatchException("Missing unique episode click binding $methodName")
+            val call = impl.instructions[index] as? FiveRegisterInstruction
+                ?: throw PatchException("Unexpected episode click binding")
+            if (call.registerCount != 2 || call.registerC != 1 || call.registerD != view) {
+                throw PatchException("Unexpected episode click arguments $methodName")
+            }
+            Triple(method, index + 1, view)
         }
-        val menuImpl = constructor.implementation ?: throw PatchException("Missing native share action config")
-        val menuRefs = menuImpl.instructions.mapNotNull { (it as? ReferenceInstruction)?.reference?.toString() }
-        if (menuImpl.registerCount != 11 || "$MENU->LJFF:Ljava/util/List;" !in menuRefs ||
-            "$MENU->LJIJJ:$PACKAGE" !in menuRefs
-        ) throw PatchException("Unexpected native share action config")
+        val refresh = firstMethod {
+            definingClass == PANEL && name == "j3" && returnType == "V" &&
+                parameterTypes.map { it.toString() } == listOf(AWEME)
+        }
+        val refreshImpl = refresh.implementation ?: throw PatchException("Missing drama episode label refresh")
+        val refreshRefs = refreshImpl.instructions.mapNotNull { (it as? ReferenceInstruction)?.reference?.toString() }
+        if (refreshImpl.registerCount != 9 ||
+            "$PANEL->L2:Lcom/bytedance/tux/input/TuxTextView;" !in refreshRefs ||
+            "Lcom/ss/android/ugc/aweme/feed/model/PaidContentMiniDramaInfo;->getEpisodeNumInList()Ljava/lang/Integer;" !in refreshRefs
+        ) throw PatchException("Unexpected native episode refresh")
 
         val episode = firstMethod("check_preload") {
             definingClass == "LX/0slw;" && name == "invoke" &&
@@ -655,29 +586,22 @@ val dramaApiLanguagePreferencePatch = bytecodePatch(
             "Ljava/util/LinkedHashMap;->entrySet()Ljava/util/Set;"
         ) throw PatchException("Unexpected common map flow")
 
-        // Validate both generated classes before changing anything. Check the
-        // menu interface contract to catch version drift at patch time.
+        // Assemble both complete classes before injecting any instructions.
         val state = assembleDramaClass(stateSmali())
         val action = assembleDramaClass(actionSmali())
-        val contract = classDefs.firstOrNull { it.type == MENU_ACTION }
-            ?: throw PatchException("Missing native action interface")
-        fun signature(method: com.android.tools.smali.dexlib2.iface.Method) =
-            method.name + "(" + method.parameterTypes.joinToString("") + ")" + method.returnType
-        val methods = action.methods.map(::signature).toSet()
-        if (!contract.methods.filter { it.name != "<clinit>" }.all { signature(it) in methods } ||
-            classDefs.any { it.type == STATE || it.type == ACTION }
+        if (classDefs.any { it.type == STATE || it.type == ACTION } ||
+            LONG_CLICK !in action.interfaces || LISTENER !in action.interfaces
         ) throw PatchException("Unexpected mini-drama helper contract")
         classDefs.add(state)
         classDefs.add(action)
 
-        // Each original hook is a tiny, branch-free call. No original
-        // register count or branch target is changed. The helper methods
-        // themselves carry their own exception handlers.
-        val returns = menuImpl.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }.map { it.index }
-        if (returns.isEmpty()) throw PatchException("Missing action config return")
-        returns.asReversed().forEach { ix ->
-            constructor.addInstructions(ix, "invoke-static/range {p0 .. p0}, $ACTION->addToMenu($MENU)V")
+        // Branch-free calls. The existing click listener and playback
+        // behavior stay intact; only recognized drama episode bars get
+        // the additional long-press gesture.
+        barHooks.forEach { (method, index, view) ->
+            method.addInstructions(index, "invoke-static {p0, v$view}, $ACTION->bind(${PANEL}Landroid/view/View;)V")
         }
+        refresh.addInstructions(0, "invoke-static {p0, p1}, $ACTION->bindEpisode($PANEL$AWEME)V")
         calls.sortedByDescending { it.index }.forEach { (ix, smali) -> episode.addInstructions(ix, smali) }
         common.addInstructions(mapIndex + 1,
             "invoke-static {v0, p1}, $STATE->applyEpisodeLocale(Ljava/util/Map;LX/070Y;)V")
