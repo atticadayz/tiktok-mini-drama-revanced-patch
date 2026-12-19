@@ -34,6 +34,15 @@ private const val LISTENER = "Landroid/content/DialogInterface\$OnClickListener;
 private const val EDITOR = "Landroid/content/SharedPreferences\$Editor;"
 private const val CHINESE_HEADER = "zh-Hant-TW, zh-Hant;q=0.91, zh;q=0.81"
 private const val ENGLISH_HEADER = "en-US, en;q=0.91"
+// Distinct, valid Accept-Language values mark the two explicit split tests.
+private const val MIX_A_HEADER = "en-US, en;q=0.92"
+private const val MIX_B_HEADER = "zh-Hant-TW, zh-Hant;q=0.92, zh;q=0.82"
+private const val VIDEO = "Lcom/ss/android/ugc/aweme/feed/model/Video;"
+private const val AUDIO = "Lcom/ss/android/ugc/aweme/feed/model/Audio;"
+private const val CAPTION = "Lcom/ss/android/ugc/aweme/feed/model/CaptionModel;"
+private const val CAPLANG = "Lcom/ss/android/ugc/aweme/feed/model/CaptionLanguage;"
+private const val MINI = "Lcom/ss/android/ugc/aweme/feed/model/PaidContentMiniDramaInfo;"
+private const val TRANSLATED = "Lcom/ss/android/ugc/aweme/feed/model/video/TranslatedVideo;"
 private const val PREFS = "revanced_mini_drama_language_v1"
 
 // Assemble complete classes rather than splicing branches and register
@@ -111,8 +120,22 @@ private fun stateSmali() = """
     const-string v1, "en"
     invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v1
-    if-eqz v1, :unchanged
+    if-eqz v1, :mix_a
     const-string v0, "$ENGLISH_HEADER"
+    goto :add_header
+    :mix_a
+    const-string v1, "mixed-a"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :mix_b
+    const-string v0, "$MIX_A_HEADER"
+    goto :add_header
+    :mix_b
+    const-string v1, "mixed-b"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :unchanged
+    const-string v0, "$MIX_B_HEADER"
     :add_header
     new-instance v1, Ljava/util/ArrayList;
     invoke-direct {v1, p0}, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
@@ -210,20 +233,40 @@ private fun stateSmali() = """
     if-eqz v1, :english
     const-string v1, "zh-Hant"
     const-string v2, "zh-Hant-TW"
+    move-object v0, v1
     goto :change
     :english
     const-string v1, "$ENGLISH_HEADER"
     invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v1
-    if-eqz v1, :done
+    if-eqz v1, :mix_a
     const-string v1, "en"
     const-string v2, "en-US"
+    move-object v0, v1
+    goto :change
+    :mix_a
+    const-string v1, "$MIX_A_HEADER"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :mix_b
+    const-string v0, "Test A"
+    const-string v1, "zh-Hant"
+    const-string v2, "en-US"
+    goto :change
+    :mix_b
+    const-string v1, "$MIX_B_HEADER"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :done
+    const-string v0, "Test B"
+    const-string v1, "en"
+    const-string v2, "zh-Hant-TW"
     :change
     const-string v3, "app_language"
     invoke-interface {p0, v3, v1}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
     const-string v3, "locale"
     invoke-interface {p0, v3, v2}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
-    sput-object v1, $STATE->lastApplied:Ljava/lang/String;
+    sput-object v0, $STATE->lastApplied:Ljava/lang/String;
     :try_end
     :done
     return-void
@@ -241,6 +284,8 @@ private fun actionSmali() = """
 .implements $LISTENER
 .field private final panel:$PANEL
 .field private id:Ljava/lang/String;
+.field private activity:Landroid/app/Activity;
+.field private testing:Z
 
 .method public constructor <init>($PANEL)V
     .locals 0
@@ -388,6 +433,112 @@ private fun actionSmali() = """
     return v0
 .end method
 
+
+.method private static count(Ljava/util/List;)I
+    .locals 1
+    if-eqz p0, :empty
+    invoke-interface {p0}, Ljava/util/List;->size()I
+    move-result v0
+    return v0
+    :empty
+    const/4 v0, 0x0
+    return v0
+.end method
+
+.method private mediaInfo()Ljava/lang/String;
+    .locals 5
+    :try_start
+    iget-object v0, p0, $ACTION->panel:$PANEL
+    if-eqz v0, :missing
+    invoke-virtual {v0}, $BASE_PANEL->LJII()$AWEME
+    move-result-object v0
+    if-eqz v0, :missing
+    invoke-static {v0}, $ACTION->miniDrama($AWEME)Z
+    move-result v1
+    if-eqz v1, :missing
+    new-instance v1, Ljava/lang/StringBuilder;
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v2, "\n\nCurrent episode metadata\nDASH delivery: "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v0}, $AWEME->getMPaidContentInfo()$PAID
+    move-result-object v2
+    invoke-virtual {v2}, $PAID->getPaidContentMiniDramaInfo()$MINI
+    move-result-object v2
+    invoke-virtual {v2}, $MINI->isDashDelivery()Ljava/lang/Integer;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+    const-string v2, "\nAlternate video: "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v0}, $AWEME->getTranslatedVideo()$TRANSLATED
+    move-result-object v2
+    if-eqz v2, :no_alt
+    invoke-virtual {v2}, $TRANSLATED->getVideo()$VIDEO
+    move-result-object v2
+    if-eqz v2, :no_alt
+    const-string v2, "yes"
+    goto :alt
+    :no_alt
+    const-string v2, "no"
+    :alt
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, " | TTS audio: "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v0}, $AWEME->getAudio()$AUDIO
+    move-result-object v2
+    if-eqz v2, :no_tts
+    invoke-virtual {v2}, $AUDIO->getTtsInfos()Ljava/util/List;
+    move-result-object v2
+    invoke-static {v2}, $ACTION->count(Ljava/util/List;)I
+    move-result v2
+    goto :tts
+    :no_tts
+    const/4 v2, 0x0
+    :tts
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    invoke-virtual {v0}, $AWEME->getOriginalVideo()$VIDEO
+    move-result-object v0
+    if-eqz v0, :finish
+    const-string v2, "\nDASH audio: "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget-object v2, v0, $VIDEO->bitRateAudio:Ljava/util/List;
+    invoke-static {v2}, $ACTION->count(Ljava/util/List;)I
+    move-result v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    invoke-virtual {v0}, $VIDEO->getCaptionModel()$CAPTION
+    move-result-object v0
+    if-eqz v0, :finish
+    const-string v2, " | Caption tracks: "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget-object v2, v0, $CAPTION->captionList:Ljava/util/List;
+    invoke-static {v2}, $ACTION->count(Ljava/util/List;)I
+    move-result v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    iget-object v0, v0, $CAPTION->originalCaptionLanguage:$CAPLANG
+    if-eqz v0, :finish
+    const-string v2, "\nCaption source: "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget-object v2, v0, $CAPLANG->languageCode:Ljava/lang/String;
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, " | Burn-in: "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v0}, $CAPLANG->isBurninCaption()Ljava/lang/Boolean;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+    :finish
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    :try_end
+    return-object v0
+    :missing
+    const-string v0, "\n\nCurrent episode metadata unavailable."
+    return-object v0
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    const-string v0, "\n\nCurrent episode metadata unavailable."
+    return-object v0
+.end method
+
 .method private showDialog(Landroid/content/Context;)Z
     .locals 5
     :try_start
@@ -398,6 +549,9 @@ private fun actionSmali() = """
     invoke-virtual {v0}, Landroid/app/Activity;->isFinishing()Z
     move-result v1
     if-nez v1, :done
+    iput-object v0, p0, $ACTION->activity:Landroid/app/Activity;
+    const/4 v1, 0x0
+    iput-boolean v1, p0, $ACTION->testing:Z
     invoke-static {v0}, $STATE->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
     move-result-object v1
     if-eqz v1, :done
@@ -415,15 +569,29 @@ private fun actionSmali() = """
     const-string v2, "en"
     invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v2
-    if-eqz v2, :default
+    if-eqz v2, :mix_a
     const-string v1, "English"
+    goto :dialog
+    :mix_a
+    const-string v2, "mixed-a"
+    invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :mix_b
+    const-string v1, "Test A"
+    goto :dialog
+    :mix_b
+    const-string v2, "mixed-b"
+    invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :default
+    const-string v1, "Test B"
     goto :dialog
     :default
     const-string v1, "App default"
     :dialog
     new-instance v2, Ljava/lang/StringBuilder;
     invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
-    const-string v3, "Audio request: "
+    const-string v3, "Saved request: "
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     const-string v3, "\nLast applied request (this session): "
@@ -433,7 +601,10 @@ private fun actionSmali() = """
     const-string v3, "Not yet"
     :last_value
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    const-string v3, "\n\nChoose a language for this drama. Applies to the next uncached episode request; reopen the drama if needed. TikTok may ignore the request.\n\nLarge subtitles: English/Off unavailable until a separate track or clean video is confirmed. Aa captions are unchanged."
+    const-string v3, "\n\nReopen the drama to apply your choice. Subtitle test tries mixed request languages; results are not guaranteed. Aa captions are unchanged."
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-direct {p0}, $ACTION->mediaInfo()Ljava/lang/String;
+    move-result-object v3
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v2
@@ -446,9 +617,8 @@ private fun actionSmali() = """
     invoke-virtual {v1, v3, p0}, $BUILDER->setPositiveButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
     const-string v3, "English"
     invoke-virtual {v1, v3, p0}, $BUILDER->setNegativeButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
-    const-string v3, "Cancel"
-    const/4 v4, 0x0
-    invoke-virtual {v1, v3, v4}, $BUILDER->setNeutralButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    const-string v3, "Subtitle test"
+    invoke-virtual {v1, v3, p0}, $BUILDER->setNeutralButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
     invoke-virtual {v1}, $BUILDER->show()Landroid/app/AlertDialog;
     const/4 v0, 0x1
     :try_end
@@ -463,9 +633,50 @@ private fun actionSmali() = """
     return v0
 .end method
 
+
+.method private showTests()V
+    .locals 4
+    :try_start
+    iget-object v0, p0, $ACTION->activity:Landroid/app/Activity;
+    if-eqz v0, :done
+    invoke-virtual {v0}, Landroid/app/Activity;->isFinishing()Z
+    move-result v1
+    if-nez v1, :done
+    const/4 v1, 0x1
+    iput-boolean v1, p0, $ACTION->testing:Z
+    new-instance v1, $BUILDER
+    invoke-direct {v1, v0}, $BUILDER-><init>(Landroid/content/Context;)V
+    const-string v2, "Chinese audio + English large subtitles?"
+    invoke-virtual {v1, v2}, $BUILDER->setTitle(Ljava/lang/CharSequence;)$BUILDER
+    const-string v2, "These tests separate the request's app language from its locale/header. Try A, reopen the drama, and check audio and large subtitles. If both still change together, try B. Neither test changes your app language or Aa captions. Off is not supported yet."
+    invoke-virtual {v1, v2}, $BUILDER->setMessage(Ljava/lang/CharSequence;)$BUILDER
+    const-string v2, "Test A"
+    invoke-virtual {v1, v2, p0}, $BUILDER->setPositiveButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    const-string v2, "Test B"
+    invoke-virtual {v1, v2, p0}, $BUILDER->setNegativeButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    const-string v2, "Cancel"
+    const/4 v3, 0x0
+    invoke-virtual {v1, v2, v3}, $BUILDER->setNeutralButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    invoke-virtual {v1}, $BUILDER->show()Landroid/app/AlertDialog;
+    :try_end
+    :done
+    return-void
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    return-void
+.end method
+
 .method public onClick(Landroid/content/DialogInterface;I)V
     .locals 3
     :try_start
+    iget-boolean v1, p0, $ACTION->testing:Z
+    if-nez v1, :test
+    const/4 v0, -0x3
+    if-ne p2, v0, :chinese
+    invoke-direct {p0}, $ACTION->showTests()V
+    goto :done
+    :chinese
     const/4 v0, -0x1
     if-ne p2, v0, :english
     const-string v0, "zh-Hant"
@@ -474,6 +685,16 @@ private fun actionSmali() = """
     const/4 v0, -0x2
     if-ne p2, v0, :done
     const-string v0, "en"
+    goto :save
+    :test
+    const/4 v0, -0x1
+    if-ne p2, v0, :test_b
+    const-string v0, "mixed-a"
+    goto :save
+    :test_b
+    const/4 v0, -0x2
+    if-ne p2, v0, :done
+    const-string v0, "mixed-b"
     :save
     const/4 v1, 0x0
     invoke-static {v1}, $STATE->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
@@ -485,6 +706,8 @@ private fun actionSmali() = """
     invoke-interface {v1, v2, v0}, $EDITOR->putString(Ljava/lang/String;Ljava/lang/String;)$EDITOR
     move-result-object v1
     invoke-interface {v1}, $EDITOR->apply()V
+    const/4 v0, 0x0
+    sput-object v0, $STATE->lastApplied:Ljava/lang/String;
     :try_end
     :done
     return-void
@@ -504,7 +727,7 @@ private fun actionSmali() = """
 @Suppress("unused")
 val dramaApiLanguagePreferencePatch = bytecodePatch(
     name = "Drama Languages (experimental)",
-    description = "Long-press the native Episode button to open Drama Languages. Saves Chinese/English audio requests per drama and applies them to new episode loads. TikTok may ignore the preference; separate large subtitle switching is not yet available. Default off; Aa and app language unchanged.",
+    description = "Long-press the native Episode button to open Drama Languages. Saves Chinese/English requests per drama; includes two explicitly experimental mixed-language subtitle tests and read-only episode track information. Reopen to apply. Large subtitle Off is not yet available. Default off; Aa and app language unchanged.",
     use = false,
 ) {
     compatibleWith("com.zhiliaoapp.musically"("46.9.3"))
