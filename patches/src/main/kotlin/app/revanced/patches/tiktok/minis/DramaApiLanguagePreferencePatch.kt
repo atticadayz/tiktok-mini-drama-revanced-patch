@@ -20,6 +20,11 @@ import java.io.StringReader
 
 private const val STATE = "Lapp/revanced/extension/tiktok/drama/LanguageState;"
 private const val ACTION = "Lapp/revanced/extension/tiktok/drama/LanguageAction;"
+private const val PROBE = "Lapp/revanced/extension/tiktok/drama/PlaybackProbe;"
+private const val SIM = "Lcom/ss/android/ugc/playerkit/simapicommon/model/SimVideoUrlModel;"
+private const val ITEM = "Lcom/ss/android/ugc/aweme/feed/model/CaptionItemModel;"
+private const val VIDEOURL = "Lcom/ss/android/ugc/aweme/feed/model/VideoUrlModel;"
+private const val URLMODEL = "Lcom/ss/android/ugc/aweme/base/model/UrlModel;"
 private const val REQUEST = "Lcom/ss/android/ugc/aweme/series/seriesdetail/api/SeriesDetailApi\$GetPaidCollectionDetailApi\$InnerFeedRequest;"
 private const val API = "Lcom/ss/android/ugc/aweme/series/seriesdetail/api/SeriesDetailApi\$GetPaidCollectionDetailApi;"
 private const val AWEME = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;"
@@ -277,6 +282,518 @@ private fun stateSmali() = """
 .end method
 """
 
+
+private fun probeSmali() = """
+.class public final $PROBE
+.super Ljava/lang/Object;
+.field private static final events:Ljava/util/concurrent/ConcurrentLinkedQueue;
+.field private static volatile last:Ljava/lang/String;
+
+.method static constructor <clinit>()V
+    .locals 1
+    new-instance v0, Ljava/util/concurrent/ConcurrentLinkedQueue;
+    invoke-direct {v0}, Ljava/util/concurrent/ConcurrentLinkedQueue;-><init>()V
+    sput-object v0, $PROBE->events:Ljava/util/concurrent/ConcurrentLinkedQueue;
+    return-void
+.end method
+
+# Compare asset identifiers without exposing URLs, IDs, headers or tokens.
+.method private static fingerprint(Ljava/lang/String;)Ljava/lang/String;
+    .locals 1
+    if-eqz p0, :missing
+    invoke-virtual {p0}, Ljava/lang/String;->length()I
+    move-result v0
+    if-eqz v0, :missing
+    invoke-virtual {p0}, Ljava/lang/String;->hashCode()I
+    move-result v0
+    invoke-static {v0}, Ljava/lang/Integer;->toHexString(I)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+    :missing
+    const-string v0, "-"
+    return-object v0
+.end method
+
+.method private static mini($AWEME)$MINI
+    .locals 1
+    if-eqz p0, :missing
+    invoke-virtual {p0}, $AWEME->getMPaidContentInfo()$PAID
+    move-result-object v0
+    if-eqz v0, :missing
+    invoke-virtual {v0}, $PAID->getPaidContentMiniDramaInfo()$MINI
+    move-result-object v0
+    return-object v0
+    :missing
+    const/4 v0, 0x0
+    return-object v0
+.end method
+
+.method private static count(Ljava/util/List;)I
+    .locals 1
+    if-eqz p0, :missing
+    invoke-interface {p0}, Ljava/util/List;->size()I
+    move-result v0
+    return v0
+    :missing
+    const/4 v0, 0x0
+    return v0
+.end method
+
+.method private static mapCount(Ljava/util/Map;)I
+    .locals 1
+    if-eqz p0, :missing
+    invoke-interface {p0}, Ljava/util/Map;->size()I
+    move-result v0
+    return v0
+    :missing
+    const/4 v0, 0x0
+    return v0
+.end method
+
+# Strictly local, bounded, concurrent history. Repeated identical events
+# are omitted. Never persist or transmit the history.
+.method private static record(Ljava/lang/String;)V
+    .locals 6
+    if-eqz p0, :done
+    sget-object v0, $PROBE->last:Ljava/lang/String;
+    invoke-virtual {p0, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-nez v0, :done
+    sput-object p0, $PROBE->last:Ljava/lang/String;
+    sget-object v0, $PROBE->events:Ljava/util/concurrent/ConcurrentLinkedQueue;
+    new-instance v1, Ljava/lang/StringBuilder;
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+    move-result-wide v2
+    const-wide/16 v4, 0x3e8
+    div-long/2addr v2, v4
+    invoke-virtual {v1, v2, v3}, Ljava/lang/StringBuilder;->append(J)Ljava/lang/StringBuilder;
+    const-string v2, "s "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v1, p0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/util/concurrent/ConcurrentLinkedQueue;->offer(Ljava/lang/Object;)Z
+    :trim
+    invoke-virtual {v0}, Ljava/util/concurrent/ConcurrentLinkedQueue;->size()I
+    move-result v1
+    const/16 v2, 0x10
+    if-le v1, v2, :done
+    invoke-virtual {v0}, Ljava/util/concurrent/ConcurrentLinkedQueue;->poll()Ljava/lang/Object;
+    goto :trim
+    :done
+    return-void
+.end method
+
+.method private static episodeKey($AWEME$MINI)Ljava/lang/String;
+    .locals 2
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v1, "ep="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $MINI->getEpisodeNumInList()Ljava/lang/Integer;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+    const-string v1, " aid="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $AWEME->getAid()Ljava/lang/String;
+    move-result-object v1
+    invoke-static {v1}, $PROBE->fingerprint(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+.end method
+
+.method private static videoKey($VIDEO)Ljava/lang/String;
+    .locals 3
+    if-eqz p0, :missing
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v1, "vid="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $VIDEO->getVideoId()Ljava/lang/String;
+    move-result-object v1
+    invoke-static {v1}, $PROBE->fingerprint(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, " uri="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $VIDEO->getPlayAddr()$VIDEOURL
+    move-result-object v1
+    if-eqz v1, :no_uri
+    invoke-virtual {v1}, $URLMODEL->getUri()Ljava/lang/String;
+    move-result-object v1
+    goto :uri
+    :no_uri
+    const/4 v1, 0x0
+    :uri
+    invoke-static {v1}, $PROBE->fingerprint(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+    :missing
+    const-string v0, "none"
+    return-object v0
+.end method
+
+.method public static recordEpisode($AWEME)V
+    .locals 3
+    :try_start
+    invoke-static {p0}, $PROBE->mini($AWEME)$MINI
+    move-result-object v0
+    if-eqz v0, :done
+    new-instance v1, Ljava/lang/StringBuilder;
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v2, "EP "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-static {p0, v0}, $PROBE->episodeKey($AWEME$MINI)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, " "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $AWEME->getVideo()$VIDEO
+    move-result-object v2
+    invoke-static {v2}, $PROBE->videoKey($VIDEO)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v1
+    invoke-static {v1}, $PROBE->record(Ljava/lang/String;)V
+    :try_end
+    :done
+    return-void
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    return-void
+.end method
+
+.method public static recordPlayer($AWEME$SIM)V
+    .locals 1
+    const-string v0, "PLAYER"
+    invoke-static {p0, p1, v0}, $PROBE->player($AWEME${SIM}Ljava/lang/String;)V
+    return-void
+.end method
+
+.method public static recordCached($AWEME$SIM)V
+    .locals 1
+    const-string v0, "CACHE"
+    invoke-static {p0, p1, v0}, $PROBE->player($AWEME${SIM}Ljava/lang/String;)V
+    return-void
+.end method
+
+.method public static recordBasic($AWEME$SIM)V
+    .locals 1
+    const-string v0, "MODEL"
+    invoke-static {p0, p1, v0}, $PROBE->player($AWEME${SIM}Ljava/lang/String;)V
+    return-void
+.end method
+
+# Enumerate only language codes of concrete translated-audio model entries.
+.method private static audioLanguages(Ljava/util/List;)Ljava/lang/String;
+    .locals 5
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    if-eqz p0, :finish
+    invoke-interface {p0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+    move-result-object v1
+    const/4 v2, 0x0
+    :next
+    const/16 v3, 0x8
+    if-ge v2, v3, :finish
+    invoke-interface {v1}, Ljava/util/Iterator;->hasNext()Z
+    move-result v3
+    if-eqz v3, :finish
+    invoke-interface {v1}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v3
+    add-int/lit8 v2, v2, 0x1
+    if-eqz v3, :next
+    instance-of v4, v3, LX/0Io9;
+    if-eqz v4, :next
+    check-cast v3, LX/0Io9;
+    const-string v4, ","
+    invoke-virtual {v0, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v3}, LX/0Io9;->getLanguageCode()Ljava/lang/String;
+    move-result-object v3
+    invoke-virtual {v0, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    goto :next
+    :finish
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+.end method
+
+# The actual prepared player model (not proof of decoded frames).
+.method private static player($AWEME${SIM}Ljava/lang/String;)V
+    .locals 4
+    :try_start
+    if-eqz p1, :done
+    invoke-static {p0}, $PROBE->mini($AWEME)$MINI
+    move-result-object v0
+    if-eqz v0, :done
+    new-instance v1, Ljava/lang/StringBuilder;
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-virtual {v1, p2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, " "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-static {p0, v0}, $PROBE->episodeKey($AWEME$MINI)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, " uri="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $SIM->getUri()Ljava/lang/String;
+    move-result-object v2
+    invoke-static {v2}, $PROBE->fingerprint(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, " dash="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $SIM->getDashVideoId()Ljava/lang/String;
+    move-result-object v2
+    invoke-static {v2}, $PROBE->fingerprint(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, " sub="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $SIM->getSubtitleId()I
+    move-result v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    const-string v2, "/"
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $SIM->getSimSubtitleUrlModelMap()Ljava/util/Map;
+    move-result-object v2
+    invoke-static {v2}, $PROBE->mapCount(Ljava/util/Map;)I
+    move-result v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    const-string v2, " lang="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $SIM->getTranslationTargetLanguageCode()Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, " audio="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $SIM->getSimAudios()Ljava/util/List;
+    move-result-object v3
+    invoke-static {v3}, $PROBE->count(Ljava/util/List;)I
+    move-result v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    invoke-static {v3}, $PROBE->audioLanguages(Ljava/util/List;)Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, "/"
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $SIM->getAudioBitrate()Ljava/util/List;
+    move-result-object v2
+    invoke-static {v2}, $PROBE->count(Ljava/util/List;)I
+    move-result v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    const-string v2, " dub="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $SIM->getShouldPlayTranslatedAudio()Z
+    move-result v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    const-string v2, " translatedVideo="
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1}, $SIM->getIsTranslatedVideo()Z
+    move-result v2
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v1
+    invoke-static {v1}, $PROBE->record(Ljava/lang/String;)V
+    :try_end
+    :done
+    return-void
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    return-void
+.end method
+
+.method private static detail($VIDEO)Ljava/lang/String;
+    .locals 8
+    if-eqz p0, :none
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-static {p0}, $PROBE->videoKey($VIDEO)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, " format="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $VIDEO->getFormat()Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, " videoModel="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $VIDEO->hasVideoModel()Z
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    const-string v1, " dashAudio="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget-object v1, p0, $VIDEO->bitRateAudio:Ljava/util/List;
+    invoke-static {v1}, $PROBE->count(Ljava/util/List;)I
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $VIDEO->getCaptionModel()$CAPTION
+    move-result-object v2
+    if-eqz v2, :finish
+    const-string v1, "\nCaption tracks: "
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget-object v3, v2, $CAPTION->captionList:Ljava/util/List;
+    invoke-static {v3}, $PROBE->count(Ljava/util/List;)I
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    if-eqz v3, :source
+    invoke-interface {v3}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+    move-result-object v3
+    const/4 v4, 0x0
+    :loop
+    const/16 v1, 0x8
+    if-ge v4, v1, :source
+    invoke-interface {v3}, Ljava/util/Iterator;->hasNext()Z
+    move-result v1
+    if-eqz v1, :source
+    invoke-interface {v3}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v5
+    check-cast v5, $ITEM
+    add-int/lit8 v4, v4, 0x1
+    if-eqz v5, :loop
+    const-string v1, " ["
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget-object v1, v5, $ITEM->languageCode:Ljava/lang/String;
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, "#"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget v1, v5, $ITEM->subId:I
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    const-string v1, " type="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget-object v1, v5, $ITEM->subtitleType:Ljava/lang/Long;
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+    const-string v1, " fmt="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget-object v1, v5, $ITEM->format:Ljava/lang/String;
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, "]"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    goto :loop
+    :source
+    iget-object v2, v2, $CAPTION->originalCaptionLanguage:$CAPLANG
+    if-eqz v2, :finish
+    const-string v1, " src="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget-object v1, v2, $CAPLANG->languageCode:Ljava/lang/String;
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, " burnInFlag="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2}, $CAPLANG->isBurninCaption()Ljava/lang/Boolean;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+    :finish
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+    :none
+    const-string v0, "none"
+    return-object v0
+.end method
+
+.method public static report($AWEME)Ljava/lang/String;
+    .locals 6
+    :try_start
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v1, "Drama playback report 0.2.36\nMetadata only; asset identifiers are fingerprints.\nLast applied request (session): "
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    sget-object v1, $STATE->lastApplied:Ljava/lang/String;
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, "\n"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-static {p0}, $PROBE->mini($AWEME)$MINI
+    move-result-object v2
+    if-eqz v2, :history
+    invoke-static {p0, v2}, $PROBE->episodeKey($AWEME$MINI)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, " DASH delivery="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2}, $MINI->isDashDelivery()Ljava/lang/Integer;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+    const-string v1, " recommendLang="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2}, $MINI->getRecommendMultiLang()Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, " translatedVideo="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $AWEME->getIsPlayingTranslatedVideo()Z
+    move-result v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    const-string v1, "\nOriginal video: "
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $AWEME->getOriginalVideo()$VIDEO
+    move-result-object v1
+    invoke-static {v1}, $PROBE->detail($VIDEO)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, "\nSelected video: "
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $AWEME->getVideo()$VIDEO
+    move-result-object v1
+    invoke-static {v1}, $PROBE->detail($VIDEO)Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v1, "\nTTS audio="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p0}, $AWEME->getAudio()$AUDIO
+    move-result-object v1
+    if-eqz v1, :no_audio
+    invoke-virtual {v1}, $AUDIO->getTtsInfos()Ljava/util/List;
+    move-result-object v1
+    invoke-static {v1}, $PROBE->count(Ljava/util/List;)I
+    move-result v1
+    goto :audio_count
+    :no_audio
+    const/4 v1, 0x0
+    :audio_count
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    :history
+    const-string v1, "\n\nRecent model events (up to 16; time since boot):\n"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    sget-object v2, $PROBE->events:Ljava/util/concurrent/ConcurrentLinkedQueue;
+    invoke-virtual {v2}, Ljava/util/concurrent/ConcurrentLinkedQueue;->iterator()Ljava/util/Iterator;
+    move-result-object v2
+    const/4 v3, 0x0
+    :next
+    const/16 v1, 0x10
+    if-ge v3, v1, :finish
+    invoke-interface {v2}, Ljava/util/Iterator;->hasNext()Z
+    move-result v1
+    if-eqz v1, :finish
+    invoke-interface {v2}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+    const-string v1, "\n"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    add-int/lit8 v3, v3, 0x1
+    goto :next
+    :finish
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    :try_end
+    return-object v0
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    const-string v0, "Playback report unavailable for this episode."
+    return-object v0
+.end method
+"""
+
 private fun actionSmali() = """
 .class public final $ACTION
 .super Ljava/lang/Object;
@@ -286,6 +803,8 @@ private fun actionSmali() = """
 .field private id:Ljava/lang/String;
 .field private activity:Landroid/app/Activity;
 .field private testing:Z
+.field private reporting:Z
+.field private reportText:Ljava/lang/String;
 
 .method public constructor <init>($PANEL)V
     .locals 0
@@ -369,6 +888,7 @@ private fun actionSmali() = """
     invoke-static {p1}, $ACTION->miniDrama($AWEME)Z
     move-result v0
     if-eqz v0, :done
+    invoke-static {p1}, $PROBE->recordEpisode($AWEME)V
     iget-object v0, p0, $PANEL->N2:Landroid/view/View;
     if-eqz v0, :done
     new-instance v1, $ACTION
@@ -552,6 +1072,7 @@ private fun actionSmali() = """
     iput-object v0, p0, $ACTION->activity:Landroid/app/Activity;
     const/4 v1, 0x0
     iput-boolean v1, p0, $ACTION->testing:Z
+    iput-boolean v1, p0, $ACTION->reporting:Z
     invoke-static {v0}, $STATE->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
     move-result-object v1
     if-eqz v1, :done
@@ -601,7 +1122,7 @@ private fun actionSmali() = """
     const-string v3, "Not yet"
     :last_value
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    const-string v3, "\n\nReopen the drama to apply your choice. Subtitle test tries mixed request languages; results are not guaranteed. Aa captions are unchanged."
+    const-string v3, "\n\nReopen the drama to apply your choice. Playback report is read-only; it includes recent model events and copyable metadata. Aa captions are unchanged."
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     invoke-direct {p0}, $ACTION->mediaInfo()Ljava/lang/String;
     move-result-object v3
@@ -617,7 +1138,7 @@ private fun actionSmali() = """
     invoke-virtual {v1, v3, p0}, $BUILDER->setPositiveButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
     const-string v3, "English"
     invoke-virtual {v1, v3, p0}, $BUILDER->setNegativeButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
-    const-string v3, "Subtitle test"
+    const-string v3, "Playback report"
     invoke-virtual {v1, v3, p0}, $BUILDER->setNeutralButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
     invoke-virtual {v1}, $BUILDER->show()Landroid/app/AlertDialog;
     const/4 v0, 0x1
@@ -634,6 +1155,71 @@ private fun actionSmali() = """
 .end method
 
 
+
+.method private showReport()V
+    .locals 5
+    :try_start
+    iget-object v0, p0, $ACTION->activity:Landroid/app/Activity;
+    if-eqz v0, :done
+    invoke-virtual {v0}, Landroid/app/Activity;->isFinishing()Z
+    move-result v1
+    if-nez v1, :done
+    iget-object v1, p0, $ACTION->panel:$PANEL
+    if-eqz v1, :done
+    invoke-virtual {v1}, $BASE_PANEL->LJII()$AWEME
+    move-result-object v1
+    invoke-static {v1}, $PROBE->report($AWEME)Ljava/lang/String;
+    move-result-object v2
+    iput-object v2, p0, $ACTION->reportText:Ljava/lang/String;
+    const/4 v1, 0x1
+    iput-boolean v1, p0, $ACTION->reporting:Z
+    new-instance v1, $BUILDER
+    invoke-direct {v1, v0}, $BUILDER-><init>(Landroid/content/Context;)V
+    const-string v3, "Playback report"
+    invoke-virtual {v1, v3}, $BUILDER->setTitle(Ljava/lang/CharSequence;)$BUILDER
+    invoke-virtual {v1, v2}, $BUILDER->setMessage(Ljava/lang/CharSequence;)$BUILDER
+    const-string v3, "Copy report"
+    invoke-virtual {v1, v3, p0}, $BUILDER->setPositiveButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    const-string v3, "Close"
+    const/4 v4, 0x0
+    invoke-virtual {v1, v3, v4}, $BUILDER->setNegativeButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    const-string v3, "Split tests"
+    invoke-virtual {v1, v3, p0}, $BUILDER->setNeutralButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    invoke-virtual {v1}, $BUILDER->show()Landroid/app/AlertDialog;
+    :try_end
+    :done
+    return-void
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    return-void
+.end method
+
+.method private copyReport()V
+    .locals 4
+    :try_start
+    iget-object v0, p0, $ACTION->activity:Landroid/app/Activity;
+    if-eqz v0, :done
+    iget-object v1, p0, $ACTION->reportText:Ljava/lang/String;
+    if-eqz v1, :done
+    const-string v2, "clipboard"
+    invoke-virtual {v0, v2}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+    move-result-object v2
+    check-cast v2, Landroid/content/ClipboardManager;
+    if-eqz v2, :done
+    const-string v3, "Drama playback report"
+    invoke-static {v3, v1}, Landroid/content/ClipData;->newPlainText(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;
+    move-result-object v3
+    invoke-virtual {v2, v3}, Landroid/content/ClipboardManager;->setPrimaryClip(Landroid/content/ClipData;)V
+    :try_end
+    :done
+    return-void
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    return-void
+.end method
+
 .method private showTests()V
     .locals 4
     :try_start
@@ -642,6 +1228,8 @@ private fun actionSmali() = """
     invoke-virtual {v0}, Landroid/app/Activity;->isFinishing()Z
     move-result v1
     if-nez v1, :done
+    const/4 v1, 0x0
+    iput-boolean v1, p0, $ACTION->reporting:Z
     const/4 v1, 0x1
     iput-boolean v1, p0, $ACTION->testing:Z
     new-instance v1, $BUILDER
@@ -670,11 +1258,23 @@ private fun actionSmali() = """
 .method public onClick(Landroid/content/DialogInterface;I)V
     .locals 3
     :try_start
+    iget-boolean v1, p0, $ACTION->reporting:Z
+    if-eqz v1, :not_report
+    const/4 v0, -0x1
+    if-ne p2, v0, :report_tests
+    invoke-direct {p0}, $ACTION->copyReport()V
+    goto :done
+    :report_tests
+    const/4 v0, -0x3
+    if-ne p2, v0, :done
+    invoke-direct {p0}, $ACTION->showTests()V
+    goto :done
+    :not_report
     iget-boolean v1, p0, $ACTION->testing:Z
     if-nez v1, :test
     const/4 v0, -0x3
     if-ne p2, v0, :chinese
-    invoke-direct {p0}, $ACTION->showTests()V
+    invoke-direct {p0}, $ACTION->showReport()V
     goto :done
     :chinese
     const/4 v0, -0x1
@@ -727,7 +1327,7 @@ private fun actionSmali() = """
 @Suppress("unused")
 val dramaApiLanguagePreferencePatch = bytecodePatch(
     name = "Drama Languages (experimental)",
-    description = "Long-press the native Episode button to open Drama Languages. Saves Chinese/English requests per drama; includes two explicitly experimental mixed-language subtitle tests and read-only episode track information. Reopen to apply. Large subtitle Off is not yet available. Default off; Aa and app language unchanged.",
+    description = "Long-press the native Episode button to open Drama Languages. Saves Chinese/English requests per drama; includes a copyable read-only playback report and two optional mixed-language tests. Reopen to apply. Large subtitle Off is not yet available. Default off; Aa and app language unchanged.",
     use = false,
 ) {
     compatibleWith("com.zhiliaoapp.musically"("46.9.3"))
@@ -809,13 +1409,59 @@ val dramaApiLanguagePreferencePatch = bytecodePatch(
             "Ljava/util/LinkedHashMap;->entrySet()Ljava/util/Set;"
         ) throw PatchException("Unexpected common map flow")
 
-        // Assemble both complete classes before injecting any instructions.
+        // Observe prepared player models, including cache hits. Anchor only
+        // on the exact 46.9.3 method and verified register layout.
+        val player = firstMethod {
+            definingClass == "LX/083q;" && name == "LJI" &&
+                parameterTypes.map { it.toString() } == listOf(AWEME, "Ljava/lang/String;", "Ljava/lang/String;") &&
+                returnType == SIM
+        }
+        val playerImpl = player.implementation ?: throw PatchException("Missing player model converter")
+        if (playerImpl.registerCount != 20) throw PatchException("Unexpected player converter registers")
+        val playerIndex = playerImpl.instructions.withIndex().singleOrNull { (_, insn) ->
+            insn.opcode == Opcode.INVOKE_VIRTUAL &&
+                (insn as? ReferenceInstruction)?.reference?.toString() == "$SIM->setVidProfileLabels(Ljava/lang/String;)V"
+        }?.index ?: throw PatchException("Missing prepared player model anchor")
+        val playerCall = playerImpl.instructions[playerIndex] as? FiveRegisterInstruction
+            ?: throw PatchException("Unexpected player anchor encoding")
+        if (playerCall.registerCount != 2 || playerCall.registerC != 5 || playerCall.registerD != 0)
+            throw PatchException("Unexpected prepared player model arguments")
+
+        val basic = firstMethod("awemeToVideoUrlModel: use cache model") {
+            definingClass == "LX/083q;" && name == "LJFF" &&
+                parameterTypes.map { it.toString() } == listOf(AWEME) && returnType == SIM
+        }
+        val basicImpl = basic.implementation ?: throw PatchException("Missing basic player converter")
+        if (basicImpl.registerCount != 5) throw PatchException("Unexpected basic converter registers")
+        val basicIndex = basicImpl.instructions.withIndex().singleOrNull { (_, insn) ->
+            insn.opcode == Opcode.INVOKE_VIRTUAL &&
+                (insn as? ReferenceInstruction)?.reference?.toString() == "$SIM->setTransParams(Ljava/lang/String;)V"
+        }?.index ?: throw PatchException("Missing basic video anchor")
+        val basicCall = basicImpl.instructions[basicIndex] as? FiveRegisterInstruction
+            ?: throw PatchException("Unexpected basic anchor encoding")
+        if (basicCall.registerCount != 2 || basicCall.registerC != 2 || basicCall.registerD != 0)
+            throw PatchException("Unexpected basic model arguments")
+        val cacheIndex = basicImpl.instructions.withIndex().firstOrNull { (_, insn) ->
+            insn.opcode == Opcode.RETURN_OBJECT
+        }?.index ?: throw PatchException("Missing cached model return")
+        val cacheReturn = basicImpl.instructions[cacheIndex] as? com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+            ?: throw PatchException("Unexpected cached return encoding")
+        if (cacheReturn.registerA != 0 || basicImpl.instructions[cacheIndex - 1].opcode != Opcode.CHECK_CAST ||
+            (basicImpl.instructions[cacheIndex - 1] as? ReferenceInstruction)?.reference?.toString() != SIM)
+            throw PatchException("Unexpected cached model flow")
+
+        // Assemble all complete classes before injecting any instructions.
         val state = assembleDramaClass(stateSmali())
         val action = assembleDramaClass(actionSmali())
-        if (classDefs.any { it.type == STATE || it.type == ACTION })
+        val probe = assembleDramaClass(probeSmali())
+        if (classDefs.any { it.type == STATE || it.type == ACTION || it.type == PROBE })
             throw PatchException("Duplicate mini-drama helper classes")
         classDefs.add(state)
         classDefs.add(action)
+        classDefs.add(probe)
+        player.addInstructions(playerIndex + 1, "invoke-static {v7, v5}, $PROBE->recordPlayer($AWEME$SIM)V")
+        basic.addInstructions(basicIndex + 1, "invoke-static {p0, v2}, $PROBE->recordBasic($AWEME$SIM)V")
+        basic.addInstructions(cacheIndex, "invoke-static {p0, v0}, $PROBE->recordCached($AWEME$SIM)V")
 
         // Branch-free calls. The existing click listener and playback
         // behavior stay intact; only recognized drama episode bars get
@@ -838,8 +1484,10 @@ fun main() {
     val dex = com.android.tools.smali.dexlib2.writer.pool.DexPool(Opcodes.getDefault())
     dex.internClass(state)
     dex.internClass(action)
+    dex.internClass(assembleDramaClass(probeSmali()))
     val data = com.android.tools.smali.dexlib2.writer.io.MemoryDataStore()
     dex.writeTo(data)
     check(data.size > 0) { "Empty mini-drama helper DEX" }
     println("Mini-drama helper DEX verified: ${data.size} bytes")
 }
+
