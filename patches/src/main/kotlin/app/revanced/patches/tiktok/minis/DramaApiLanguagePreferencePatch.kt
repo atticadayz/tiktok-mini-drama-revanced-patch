@@ -21,6 +21,12 @@ import java.io.StringReader
 private const val STATE = "Lapp/revanced/extension/tiktok/drama/LanguageState;"
 private const val ACTION = "Lapp/revanced/extension/tiktok/drama/LanguageAction;"
 private const val PROBE = "Lapp/revanced/extension/tiktok/drama/PlaybackProbe;"
+private const val SDK_VERSION = "Landroid/os/Build\$VERSION;"
+private const val FRAME = "Lapp/revanced/extension/tiktok/drama/VideoSurfaceProbe;"
+private const val PIXEL_LISTENER = "Landroid/view/PixelCopy\$OnPixelCopyFinishedListener;"
+private const val WINDOW_PARAMS = "Landroid/view/WindowManager\$LayoutParams;"
+private const val BITMAP_CONFIG = "Landroid/graphics/Bitmap\$Config;"
+private const val SCALE_TYPE = "Landroid/widget/ImageView\$ScaleType;"
 private const val SIM = "Lcom/ss/android/ugc/playerkit/simapicommon/model/SimVideoUrlModel;"
 private const val ITEM = "Lcom/ss/android/ugc/aweme/feed/model/CaptionItemModel;"
 private const val VIDEOURL = "Lcom/ss/android/ugc/aweme/feed/model/VideoUrlModel;"
@@ -706,7 +712,7 @@ private fun probeSmali() = """
     :try_start
     new-instance v0, Ljava/lang/StringBuilder;
     invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
-    const-string v1, "Drama playback report 0.2.36\nMetadata only; asset identifiers are fingerprints.\nLast applied request (session): "
+    const-string v1, "Drama playback report 0.2.37\nMetadata only; asset identifiers are fingerprints. Pause on a visible large subtitle before tapping Video surface.\nLast applied request (session): "
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     sget-object v1, $STATE->lastApplied:Ljava/lang/String;
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
@@ -791,6 +797,244 @@ private fun probeSmali() = """
     move-exception v0
     const-string v0, "Playback report unavailable for this episode."
     return-object v0
+.end method
+"""
+
+private fun frameSmali() = """
+.class public final $FRAME
+.super Ljava/lang/Object;
+.implements $PIXEL_LISTENER
+.field private final activity:Landroid/app/Activity;
+.field private final panel:$PANEL
+.field private final aid:Ljava/lang/String;
+.field private final bitmap:Landroid/graphics/Bitmap;
+
+.method private constructor <init>(Landroid/app/Activity;${PANEL}Ljava/lang/String;Landroid/graphics/Bitmap;)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iput-object p1, p0, $FRAME->activity:Landroid/app/Activity;
+    iput-object p2, p0, $FRAME->panel:$PANEL
+    iput-object p3, p0, $FRAME->aid:Ljava/lang/String;
+    iput-object p4, p0, $FRAME->bitmap:Landroid/graphics/Bitmap;
+    return-void
+.end method
+
+# Only inspect a user-requested, visible video surface. Never alter
+# secure window flags, source surfaces, playback, or subtitle settings.
+.method private static allowed(Landroid/app/Activity;)Z
+    .locals 2
+    if-eqz p0, :no
+    invoke-virtual {p0}, Landroid/app/Activity;->isFinishing()Z
+    move-result v0
+    if-nez v0, :no
+    invoke-virtual {p0}, Landroid/app/Activity;->isDestroyed()Z
+    move-result v0
+    if-nez v0, :no
+    invoke-virtual {p0}, Landroid/app/Activity;->getWindow()Landroid/view/Window;
+    move-result-object v0
+    if-eqz v0, :no
+    invoke-virtual {v0}, Landroid/view/Window;->getAttributes()$WINDOW_PARAMS
+    move-result-object v0
+    iget v0, v0, $WINDOW_PARAMS->flags:I
+    and-int/lit16 v0, v0, 0x2000
+    if-nez v0, :no
+    const/4 v0, 0x1
+    return v0
+    :no
+    const/4 v0, 0x0
+    return v0
+.end method
+
+.method private static message(Landroid/app/Activity;Ljava/lang/String;)V
+    .locals 3
+    :try_start
+    if-eqz p0, :done
+    invoke-virtual {p0}, Landroid/app/Activity;->isFinishing()Z
+    move-result v0
+    if-nez v0, :done
+    invoke-virtual {p0}, Landroid/app/Activity;->isDestroyed()Z
+    move-result v0
+    if-nez v0, :done
+    new-instance v0, $BUILDER
+    invoke-direct {v0, p0}, $BUILDER-><init>(Landroid/content/Context;)V
+    const-string v1, "Video surface test"
+    invoke-virtual {v0, v1}, $BUILDER->setTitle(Ljava/lang/CharSequence;)$BUILDER
+    invoke-virtual {v0, p1}, $BUILDER->setMessage(Ljava/lang/CharSequence;)$BUILDER
+    const-string v1, "Close"
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2}, $BUILDER->setPositiveButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    invoke-virtual {v0}, $BUILDER->show()Landroid/app/AlertDialog;
+    :try_end
+    :done
+    return-void
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    return-void
+.end method
+
+# BaseListFragmentPanel.LJLJL() is the currently selected feed holder;
+# check the holder and panel episode IDs independently. X() returns the
+# exact player interface for this holder, not a screen or parent view.
+.method public static capture(Landroid/app/Activity;$PANEL)V
+    .locals 9
+    :try_start
+    invoke-static {p0}, $FRAME->allowed(Landroid/app/Activity;)Z
+    move-result v0
+    if-eqz v0, :secure
+    if-eqz p1, :unavailable
+    invoke-virtual {p1}, $BASE_PANEL->LJII()$AWEME
+    move-result-object v0
+    if-eqz v0, :unavailable
+    invoke-virtual {v0}, $AWEME->getAid()Ljava/lang/String;
+    move-result-object v0
+    if-eqz v0, :unavailable
+    invoke-virtual {p1}, $BASE_PANEL->LJLJL()LX/06Po;
+    move-result-object v1
+    if-eqz v1, :unavailable
+    invoke-interface {v1}, LX/06Po;->getAweme()$AWEME
+    move-result-object v2
+    if-eqz v2, :unavailable
+    invoke-virtual {v2}, $AWEME->getAid()Ljava/lang/String;
+    move-result-object v2
+    invoke-virtual {v0, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :unavailable
+    invoke-interface {v1}, LX/06Po;->X()Lcom/ss/android/ugc/aweme/feed/adapter/playerview/BaseFeedPlayerView;
+    move-result-object v1
+    if-eqz v1, :unavailable
+    invoke-interface {v1}, LX/07e8;->getVideoView()Landroid/view/View;
+    move-result-object v2
+    if-eqz v2, :unavailable
+    invoke-virtual {v2}, Landroid/view/View;->isShown()Z
+    move-result v3
+    if-eqz v3, :unavailable
+    invoke-virtual {v2}, Landroid/view/View;->isAttachedToWindow()Z
+    move-result v3
+    if-eqz v3, :unavailable
+    new-instance v3, Landroid/graphics/Rect;
+    invoke-direct {v3}, Landroid/graphics/Rect;-><init>()V
+    invoke-virtual {v2, v3}, Landroid/view/View;->getGlobalVisibleRect(Landroid/graphics/Rect;)Z
+    move-result v3
+    if-eqz v3, :unavailable
+    invoke-virtual {v2}, Landroid/view/View;->getWidth()I
+    move-result v3
+    invoke-virtual {v2}, Landroid/view/View;->getHeight()I
+    move-result v4
+    if-lez v3, :unavailable
+    if-lez v4, :unavailable
+    invoke-interface {v1}, LX/07e8;->getSurface()Landroid/view/Surface;
+    move-result-object v1
+    if-eqz v1, :unavailable
+    invoke-virtual {v1}, Landroid/view/Surface;->isValid()Z
+    move-result v2
+    if-eqz v2, :unavailable
+
+    # Downscale the in-memory preview to at most 960 pixels per side.
+    invoke-static {v3, v4}, Ljava/lang/Math;->max(II)I
+    move-result v2
+    const/16 v5, 0x3c0
+    if-le v2, v5, :size_ready
+    mul-int/2addr v3, v5
+    div-int/2addr v3, v2
+    mul-int/2addr v4, v5
+    div-int/2addr v4, v2
+    :size_ready
+    const/4 v2, 0x1
+    invoke-static {v2, v3}, Ljava/lang/Math;->max(II)I
+    move-result v3
+    invoke-static {v2, v4}, Ljava/lang/Math;->max(II)I
+    move-result v4
+    sget-object v2, $BITMAP_CONFIG->ARGB_8888:$BITMAP_CONFIG
+    invoke-static {v3, v4, v2}, Landroid/graphics/Bitmap;->createBitmap(II$BITMAP_CONFIG)Landroid/graphics/Bitmap;
+    move-result-object v2
+    new-instance v5, $FRAME
+    invoke-direct {v5, p0, p1, v0, v2}, $FRAME-><init>(Landroid/app/Activity;${PANEL}Ljava/lang/String;Landroid/graphics/Bitmap;)V
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    move-result-object v6
+    new-instance v7, Landroid/os/Handler;
+    invoke-direct {v7, v6}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
+    invoke-static {v1, v2, v5, v7}, Landroid/view/PixelCopy;->request(Landroid/view/Surface;Landroid/graphics/Bitmap;${PIXEL_LISTENER}Landroid/os/Handler;)V
+    :try_end
+    return-void
+    :secure
+    const-string v0, "The window is protected or unavailable. No video surface was copied."
+    invoke-static {p0, v0}, $FRAME->message(Landroid/app/Activity;Ljava/lang/String;)V
+    return-void
+    :unavailable
+    const-string v0, "No active video surface was found for this episode. Pause on a visible subtitle and try again."
+    invoke-static {p0, v0}, $FRAME->message(Landroid/app/Activity;Ljava/lang/String;)V
+    return-void
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    const-string v0, "The video surface could not be inspected. No conclusion can be drawn."
+    invoke-static {p0, v0}, $FRAME->message(Landroid/app/Activity;Ljava/lang/String;)V
+    return-void
+.end method
+
+.method public onPixelCopyFinished(I)V
+    .locals 6
+    :try_start
+    iget-object v0, p0, $FRAME->activity:Landroid/app/Activity;
+    invoke-static {v0}, $FRAME->allowed(Landroid/app/Activity;)Z
+    move-result v1
+    if-eqz v1, :done
+    if-eqz p1, :check_episode
+    new-instance v1, Ljava/lang/StringBuilder;
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v2, "Surface copy unavailable (Android status "
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v1, p1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    const-string v2, "). This does not establish whether subtitles are embedded."
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v1
+    invoke-static {v0, v1}, $FRAME->message(Landroid/app/Activity;Ljava/lang/String;)V
+    goto :done
+    :check_episode
+    iget-object v1, p0, $FRAME->panel:$PANEL
+    invoke-virtual {v1}, $BASE_PANEL->LJII()$AWEME
+    move-result-object v1
+    if-eqz v1, :done
+    invoke-virtual {v1}, $AWEME->getAid()Ljava/lang/String;
+    move-result-object v1
+    iget-object v2, p0, $FRAME->aid:Ljava/lang/String;
+    invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :done
+    iget-object v1, p0, $FRAME->bitmap:Landroid/graphics/Bitmap;
+    new-instance v2, Landroid/widget/ImageView;
+    invoke-direct {v2, v0}, Landroid/widget/ImageView;-><init>(Landroid/content/Context;)V
+    const/4 v3, 0x1
+    invoke-virtual {v2, v3}, Landroid/widget/ImageView;->setAdjustViewBounds(Z)V
+    sget-object v3, $SCALE_TYPE->FIT_CENTER:$SCALE_TYPE
+    invoke-virtual {v2, v3}, Landroid/widget/ImageView;->setScaleType($SCALE_TYPE)V
+    invoke-virtual {v0}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
+    move-result-object v3
+    invoke-virtual {v3}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+    move-result-object v3
+    iget v3, v3, Landroid/util/DisplayMetrics;->heightPixels:I
+    mul-int/lit8 v3, v3, 0x2
+    div-int/lit8 v3, v3, 0x3
+    invoke-virtual {v2, v3}, Landroid/widget/ImageView;->setMaxHeight(I)V
+    invoke-virtual {v2, v1}, Landroid/widget/ImageView;->setImageBitmap(Landroid/graphics/Bitmap;)V
+    new-instance v1, $BUILDER
+    invoke-direct {v1, v0}, $BUILDER-><init>(Landroid/content/Context;)V
+    const-string v3, "Video surface only"
+    invoke-virtual {v1, v3}, $BUILDER->setTitle(Ljava/lang/CharSequence;)$BUILDER
+    invoke-virtual {v1, v2}, $BUILDER->setView(Landroid/view/View;)$BUILDER
+    const-string v3, "Close"
+    const/4 v4, 0x0
+    invoke-virtual {v1, v3, v4}, $BUILDER->setPositiveButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    invoke-virtual {v1}, $BUILDER->show()Landroid/app/AlertDialog;
+    :try_end
+    :done
+    return-void
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :failed
+    :failed
+    move-exception v0
+    return-void
 .end method
 """
 
@@ -1180,9 +1424,8 @@ private fun actionSmali() = """
     invoke-virtual {v1, v2}, $BUILDER->setMessage(Ljava/lang/CharSequence;)$BUILDER
     const-string v3, "Copy report"
     invoke-virtual {v1, v3, p0}, $BUILDER->setPositiveButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
-    const-string v3, "Close"
-    const/4 v4, 0x0
-    invoke-virtual {v1, v3, v4}, $BUILDER->setNegativeButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
+    const-string v3, "Video surface"
+    invoke-virtual {v1, v3, p0}, $BUILDER->setNegativeButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
     const-string v3, "Split tests"
     invoke-virtual {v1, v3, p0}, $BUILDER->setNeutralButton(Ljava/lang/CharSequence;$LISTENER)$BUILDER
     invoke-virtual {v1}, $BUILDER->show()Landroid/app/AlertDialog;
@@ -1265,6 +1508,17 @@ private fun actionSmali() = """
     invoke-direct {p0}, $ACTION->copyReport()V
     goto :done
     :report_tests
+    const/4 v0, -0x2
+    if-ne p2, v0, :split_tests
+    # API 24+ only. No activity/player callback or normal video hook.
+    sget v0, $SDK_VERSION->SDK_INT:I
+    const/16 v1, 0x18
+    if-lt v0, v1, :done
+    iget-object v0, p0, $ACTION->activity:Landroid/app/Activity;
+    iget-object v1, p0, $ACTION->panel:$PANEL
+    invoke-static {v0, v1}, $FRAME->capture(Landroid/app/Activity;$PANEL)V
+    goto :done
+    :split_tests
     const/4 v0, -0x3
     if-ne p2, v0, :done
     invoke-direct {p0}, $ACTION->showTests()V
@@ -1454,11 +1708,13 @@ val dramaApiLanguagePreferencePatch = bytecodePatch(
         val state = assembleDramaClass(stateSmali())
         val action = assembleDramaClass(actionSmali())
         val probe = assembleDramaClass(probeSmali())
-        if (classDefs.any { it.type == STATE || it.type == ACTION || it.type == PROBE })
+        val frame = assembleDramaClass(frameSmali())
+        if (classDefs.any { it.type == STATE || it.type == ACTION || it.type == PROBE || it.type == FRAME })
             throw PatchException("Duplicate mini-drama helper classes")
         classDefs.add(state)
         classDefs.add(action)
         classDefs.add(probe)
+        classDefs.add(frame)
         player.addInstructions(playerIndex + 1, "invoke-static {v7, v5}, $PROBE->recordPlayer($AWEME$SIM)V")
         basic.addInstructions(basicIndex + 1, "invoke-static {p0, v2}, $PROBE->recordBasic($AWEME$SIM)V")
         basic.addInstructions(cacheIndex, "invoke-static {p0, v0}, $PROBE->recordCached($AWEME$SIM)V")
@@ -1485,6 +1741,7 @@ fun main() {
     dex.internClass(state)
     dex.internClass(action)
     dex.internClass(assembleDramaClass(probeSmali()))
+    dex.internClass(assembleDramaClass(frameSmali()))
     val data = com.android.tools.smali.dexlib2.writer.io.MemoryDataStore()
     dex.writeTo(data)
     check(data.size > 0) { "Empty mini-drama helper DEX" }
